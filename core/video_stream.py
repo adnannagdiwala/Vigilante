@@ -6,6 +6,7 @@ Handles webcam capture, frame processing, and MJPEG streaming.
 import cv2
 import threading
 import time
+import platform
 import config
 
 
@@ -25,7 +26,14 @@ class VideoStream:
 
     def start(self):
         """Initialize camera and start capture thread."""
-        self.cap = cv2.VideoCapture(self.camera_index)
+        # Use DirectShow backend on Windows for ~3-5x faster camera init
+        if platform.system() == 'Windows':
+            self.cap = cv2.VideoCapture(self.camera_index, cv2.CAP_DSHOW)
+        else:
+            self.cap = cv2.VideoCapture(self.camera_index)
+
+        # Minimize internal buffer to avoid stale frames on startup
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, config.FRAME_WIDTH)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, config.FRAME_HEIGHT)
         self.cap.set(cv2.CAP_PROP_FPS, config.TARGET_FPS)
@@ -33,8 +41,13 @@ class VideoStream:
         if not self.cap.isOpened():
             raise RuntimeError(f"Cannot open camera at index {self.camera_index}")
 
+        # Warm-up read: grab the first frame so the stream is instantly ready
+        ret, frame = self.cap.read()
+        if ret:
+            self.frame = frame
+
         self.running = True
-        self._frame_updated = False
+        self._frame_updated = True  # Signal that a frame is already available
         self._processed_frame_updated = False
         thread = threading.Thread(target=self._capture_loop, daemon=True)
         thread.start()

@@ -39,14 +39,23 @@ monitoring_active = False
 processing_thread = None
 
 
+def _preload_face_detector():
+    """Background thread to pre-load the heavy FaceDetector model on startup."""
+    global face_detector
+    try:
+        face_detector = FaceDetector()
+        print("✅ FaceDetector model pre-loaded successfully")
+    except Exception as e:
+        print(f"⚠️ FaceDetector pre-load failed (will retry on start): {e}")
+        face_detector = None
+
+
 def init_app(socketio):
-    """Initialize lightweight components. FaceDetector is created lazily on start."""
+    """Initialize components. FaceDetector is pre-loaded in a background thread."""
     global ear_tracker, mar_tracker
     global head_pose_estimator, fatigue_scorer, alert_manager
     global rest_stop_finder, socketio_instance
 
-    # FaceDetector is initialized lazily in start_monitoring()
-    # because it loads a heavy model file
     ear_tracker = EARTracker()
     mar_tracker = MARTracker()
     head_pose_estimator = HeadPoseEstimator()
@@ -54,6 +63,10 @@ def init_app(socketio):
     alert_manager = AlertManager()
     rest_stop_finder = RestStopFinder()
     socketio_instance = socketio
+
+    # Pre-load FaceDetector model in background so it's ready when user clicks Start
+    import threading
+    threading.Thread(target=_preload_face_detector, daemon=True).start()
 
 
 def _process_frames():
@@ -236,9 +249,16 @@ def start_monitoring():
         return jsonify({'status': 'already_running'})
 
     try:
-        # Initialize face detector (lazy load — loads model file)
+        # Wait for the pre-loaded face detector (up to 5s)
         if face_detector is None:
-            face_detector = FaceDetector()
+            import time as _time
+            for _ in range(50):  # 50 × 100ms = 5s max
+                _time.sleep(0.1)
+                if face_detector is not None:
+                    break
+            # Final fallback: load synchronously if pre-load failed
+            if face_detector is None:
+                face_detector = FaceDetector()
 
         video_stream = VideoStream()
         video_stream.start()
