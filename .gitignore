@@ -1,0 +1,28 @@
+# Environment
+.env
+venv/
+__pycache__/
+*.pyc
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+logs/*.db
+logs/*.csv
+
+# Models (large binary files)
+models/*.task
+models/*.h5
+models/*.tflite
+
+# Sound files (auto-generated)
+sounds/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Pytest
+.pytest_cache/

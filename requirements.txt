@@ -1,0 +1,22 @@
+# Core
+opencv-python>=4.8.0
+mediapipe>=0.10.9
+numpy>=1.24.0
+scipy>=1.11.0
+
+# Web Dashboard
+flask>=3.0.0
+flask-socketio>=5.3.0
+eventlet>=0.35.0
+
+# Audio Alerts
+pygame>=2.5.0
+
+# SMS Alerts (optional)
+twilio>=8.0.0
+
+# GPS / REST APIs
+requests>=2.31.0
+
+# Config
+python-dotenv>=1.0.0

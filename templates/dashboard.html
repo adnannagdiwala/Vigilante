@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Vigilant — Smart Driver Fatigue Detection & Alert System. Real-time drowsiness monitoring dashboard.">
+    <title>Vigilant — Driver Fatigue Detection</title>
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+    <!-- ═══ Header ═══ -->
+    <header class="header">
+        <div class="header-brand">
+            <span class="logo">🚗</span>
+            <div>
+                <h1>VIGILANT</h1>
+                <span class="subtitle">Smart Driver Fatigue Detection</span>
+            </div>
+        </div>
+        <div class="header-controls">
+            <div class="header-status">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Offline</span>
+            </div>
+            <button class="btn btn-primary" id="btnStart" onclick="startMonitoring()">
+                ▶ Start
+            </button>
+            <button class="btn btn-danger hidden" id="btnStop" onclick="stopMonitoring()">
+                ■ Stop
+            </button>
+            <button class="btn btn-ghost hidden" id="btnDismiss" onclick="dismissAlert()">
+                🔇 Dismiss
+            </button>
+        </div>
+    </header>
+
+    <!-- ═══ Dashboard Grid ═══ -->
+    <main class="dashboard">
+
+        <!-- ─── Video Feed ─── -->
+        <section class="video-section card">
+            <div class="card-header">
+                <span class="card-title">📹 Live Camera Feed</span>
+                <span class="card-badge" id="fpsBadge">0 FPS</span>
+            </div>
+            <div class="video-container" id="videoContainer">
+                <div class="video-placeholder" id="videoPlaceholder">
+                    <span class="icon">📷</span>
+                    <p>Click <strong>Start</strong> to begin monitoring</p>
+                    <p style="font-size: 0.75rem; color: var(--text-muted);">Camera access required</p>
+                </div>
+                <img id="videoFeed" src="" alt="Live camera feed" class="hidden">
+                <div class="video-overlay hidden" id="videoOverlay">
+                    <div class="status-indicators">
+                        <span class="indicator" id="indDrowsy">
+                            <span class="indicator-dot"></span> Drowsy
+                        </span>
+                        <span class="indicator" id="indYawning">
+                            <span class="indicator-dot"></span> Yawning
+                        </span>
+                        <span class="indicator" id="indHeadDroop">
+                            <span class="indicator-dot"></span> Head Droop
+                        </span>
+                    </div>
+                    <span class="fps-badge" id="fpsOverlay">-- FPS</span>
+                </div>
+            </div>
+
+            <!-- Session Stats -->
+            <div class="stats-bar mt-1" id="statsBar">
+                <div class="stat-item">
+                    <div class="stat-value" id="statDuration">00:00</div>
+                    <div class="stat-label">Duration</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="statBlinks">0</div>
+                    <div class="stat-label">Blinks</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="statYawns">0</div>
+                    <div class="stat-label">Yawns</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="statAlerts">0</div>
+                    <div class="stat-label">Alerts</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ─── Sidebar ─── -->
+        <aside class="sidebar">
+
+            <!-- Fatigue Gauge -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">🧠 Fatigue Index</span>
+                    <span class="card-badge" id="levelBadgeSmall">ALERT</span>
+                </div>
+                <div class="gauge-container">
+                    <svg class="gauge-svg" viewBox="0 0 180 110">
+                        <path class="gauge-track"
+                              d="M 15 95 A 75 75 0 0 1 165 95"
+                              id="gaugeTrack"/>
+                        <path class="gauge-fill"
+                              d="M 15 95 A 75 75 0 0 1 165 95"
+                              id="gaugeFill"
+                              stroke-dasharray="236"
+                              stroke-dashoffset="236"/>
+                        <text class="gauge-value" x="90" y="80" id="gaugeValue">0</text>
+                        <text class="gauge-label" x="90" y="100">fatigue score</text>
+                    </svg>
+                    <div class="fatigue-level-badge level-alert" id="levelBadge">
+                        ✅ ALERT
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metrics Grid -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📊 Real-time Metrics</span>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-card ear">
+                        <div class="metric-icon">👁️</div>
+                        <div class="metric-label">EAR</div>
+                        <div class="metric-value" id="metricEar">0.000</div>
+                        <div class="metric-status status-normal" id="metricEarStatus">Normal</div>
+                    </div>
+                    <div class="metric-card mar">
+                        <div class="metric-icon">👄</div>
+                        <div class="metric-label">MAR</div>
+                        <div class="metric-value" id="metricMar">0.000</div>
+                        <div class="metric-status status-normal" id="metricMarStatus">Normal</div>
+                    </div>
+                    <div class="metric-card head">
+                        <div class="metric-icon">🔄</div>
+                        <div class="metric-label">Head Pitch</div>
+                        <div class="metric-value" id="metricPitch">0.0°</div>
+                        <div class="metric-status status-normal" id="metricPitchStatus">Normal</div>
+                    </div>
+                    <div class="metric-card blink">
+                        <div class="metric-icon">💡</div>
+                        <div class="metric-label">Blink Rate</div>
+                        <div class="metric-value" id="metricBlink">0</div>
+                        <div class="metric-status status-normal" id="metricBlinkStatus">Normal</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fatigue History Chart -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📈 Fatigue History</span>
+                    <span class="card-badge">Last 60s</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="fatigueChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Component Breakdown Chart -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">🔬 Component Breakdown</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="componentChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Alert Log -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">🚨 Alert Log</span>
+                    <span class="card-badge" id="alertCountBadge">0</span>
+                </div>
+                <div class="alert-log" id="alertLog">
+                    <div class="alert-empty">No alerts yet — stay safe! 🛡️</div>
+                </div>
+            </div>
+
+        </aside>
+    </main>
+
+    <script src="/static/js/dashboard.js"></script>
+</body>
+</html>
